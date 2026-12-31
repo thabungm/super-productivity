@@ -26,6 +26,7 @@ import { TASK_DATE_RULES } from '../../tasks/task-criteria/task-criteria.model';
 
 export type ViewRuleId =
   | 'project'
+  | 'excludedProjects'
   | 'backlog'
   | 'includedTags'
   | 'excludedTags'
@@ -43,7 +44,10 @@ export const VIEW_RULE_GROUPS: readonly {
   label: string;
   rules: readonly ViewRuleId[];
 }[] = [
-  { label: T.F.BOARDS.EDITOR.GROUP_WHERE, rules: ['project', 'backlog'] },
+  {
+    label: T.F.BOARDS.EDITOR.GROUP_WHERE,
+    rules: ['project', 'excludedProjects', 'backlog'],
+  },
   {
     label: T.F.BOARDS.EDITOR.GROUP_TAGS,
     rules: ['includedTags', 'excludedTags', 'untagged'],
@@ -68,7 +72,12 @@ export interface RuleOption {
 /** Rules with a select. The others have no control or their own. */
 export type SelectRuleId = Exclude<
   ViewRuleId,
-  'project' | 'includedTags' | 'excludedTags' | 'untagged' | 'parentOnly'
+  | 'project'
+  | 'excludedProjects'
+  | 'includedTags'
+  | 'excludedTags'
+  | 'untagged'
+  | 'parentOnly'
 >;
 
 const DATE_RULE_OPTIONS: RuleOption[] = [
@@ -177,6 +186,12 @@ const VIEW_RULES: {
       !isAllProjects(panel.projectIds) && (panel.projectIds ?? []).some((id) => !!id),
     remove: (panel) => ({ ...panel, projectIds: [''] }),
     items: { of: 'projects', ids: (panel) => panel.projectIds },
+  },
+  excludedProjects: {
+    label: T.F.BOARDS.EDITOR.RULE_EXCLUDED_PROJECTS,
+    isSet: (panel) => (panel.excludedProjectIds ?? []).length > 0,
+    remove: (panel) => without(panel, 'excludedProjectIds'),
+    items: { of: 'projects', ids: (panel) => panel.excludedProjectIds },
   },
   backlog: {
     label: T.F.BOARDS.EDITOR.RULE_BACKLOG,
@@ -347,8 +362,13 @@ export const getSetRules = (panel: BoardPanelCfg): ViewRuleId[] =>
  * "Without tags" next to required tags is ignored (`isPanelUntagged`). Every
  * other pair combines (a planned-date rule and its scheduled state are one
  * rule, `getPlannedDateChoice`). A stored panel with both shows both.
+ * Project and Excluded Projects: excluding projects from a project list only
+ * shortens that list, so the editor offers one or the other; a stored panel
+ * with both (a released client added projects later) applies both.
  */
 const RULE_CONFLICTS: Partial<Record<ViewRuleId, readonly ViewRuleId[]>> = {
+  project: ['excludedProjects'],
+  excludedProjects: ['project'],
   untagged: ['includedTags', 'excludedTags'],
   includedTags: ['untagged'],
   excludedTags: ['untagged'],
@@ -504,6 +524,11 @@ export interface RuleKnownIds {
 
 export type TagRuleId = 'includedTags' | 'excludedTags';
 
+export type ProjectRuleId = 'project' | 'excludedProjects';
+/** Rules whose items are projects (chip menu, item lookup, missing-id note). */
+export const isProjectRule = (rule: ViewRuleId): rule is ProjectRuleId =>
+  rule === 'project' || rule === 'excludedProjects';
+
 /** The match mode each tag rule has when none is stored (`panelToCriteria`). */
 const DEFAULT_TAGS_MATCH: Record<TagRuleId, BoardMatchMode> = {
   includedTags: 'all',
@@ -624,6 +649,20 @@ export const withProjectToggled = (panel: BoardPanelCfg, id: string): BoardPanel
     id,
   );
   return { ...panel, projectIds: ids.length ? ids : [''] };
+};
+
+/**
+ * Toggles a project of the Excluded Projects rule, keeping the others
+ * (unknown ones too) in order; none left removes the field.
+ */
+export const withExcludedProjectToggled = (
+  panel: BoardPanelCfg,
+  id: string,
+): BoardPanelCfg => {
+  const ids = withIdToggled(panel.excludedProjectIds ?? [], id);
+  return ids.length
+    ? { ...panel, excludedProjectIds: ids }
+    : without(panel, 'excludedProjectIds');
 };
 
 /**

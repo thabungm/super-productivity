@@ -32,6 +32,10 @@ export interface BoardSrcCfg {
   // (e.g. the legacy PFAPI → op-log migration). `sanitizePanelCfg` always
   // normalizes this to a defined array before it reaches any component.
   projectIds?: string[];
+  // "Excluded Projects": tasks of these projects never match. Absent = none
+  // excluded; never stored empty (`sanitizePanelCfg`), not in
+  // DEFAULT_PANEL_CFG. Released clients don't know it and show those tasks.
+  excludedProjectIds?: string[];
   taskDoneState: BoardPanelCfgTaskDoneState;
   scheduledState: BoardPanelCfgScheduledState;
   isParentTasksOnly: boolean;
@@ -49,7 +53,8 @@ export interface BoardSrcCfg {
   // STORED VOCABULARY, locked: released clients validate and read these types
   // and words, so they may only be extended (a new word reads as "any"),
   // never changed or reused with another meaning. Types: the rule strings,
-  // `sortKey` string, `isUntagged` boolean, `BoardCfg.boardCols` number.
+  // `sortKey` string, `isUntagged` boolean, `excludedProjectIds` string
+  // array, `BoardCfg.boardCols` number.
   // Words: `TaskDateRule` strings; 'none'; estimate/time minimums as decimal
   // ms strings; priority '1'..'3'; `sortBy` wins over `sortKey`. Details:
   // docs/plans/2026-10-30-saved-views.md § Stored vocabulary.

@@ -149,6 +149,7 @@ export const matchesTaskCriteria = (
   if (criteria.projectIds && !criteria.projectIds.includes(task.projectId)) {
     return false;
   }
+  if (criteria.excludedProjectIds?.includes(task.projectId)) return false;
   if (criteria.done === 'done' && !task.isDone) return false;
   if (criteria.done === 'undone' && task.isDone) return false;
   if (criteria.isParentOnly && task.parentId) return false;
@@ -291,6 +292,8 @@ const getDeadlineDayForRule = (rule: TaskDateRule, ctx: TaskCriteriaCtx): string
  * (e.g. "overdue", a minimum estimate the task doesn't have, contradictory
  * rules). The result is checked by applying it to a copy of the task —
  * including the deadline auto-plan into Today — and matching that copy.
+ * A task of an excluded project gets no project change, so that check refuses
+ * it: no project is guessed for it.
  */
 export const getChangesToMatch = (
   task: Readonly<TaskCopy>,
@@ -302,8 +305,11 @@ export const getChangesToMatch = (
   const changes: TaskMatchChanges = {};
 
   if (criteria.projectIds && !criteria.projectIds.includes(task.projectId)) {
-    if (!criteria.projectIds.length) return null;
-    changes.projectId = criteria.projectIds[0];
+    const target = criteria.projectIds.find(
+      (id) => !criteria.excludedProjectIds?.includes(id),
+    );
+    if (!target) return null;
+    changes.projectId = target;
   }
   const projectId = changes.projectId ?? task.projectId;
   // A project move lands the task in the target's regular list.

@@ -70,6 +70,8 @@ export const firstSpecificProjectId = (
  * - Drops empty rule strings (`dueState`, `sortKey`, …), but keeps unknown
  *   ones: a newer client's value must survive this client's next
  *   `updateBoard`, which replaces `panels`.
+ * - Drops an empty or malformed `excludedProjectIds` and its `''` entries, so
+ *   no op carries an empty exclusion.
  * Idempotent.
  */
 export const sanitizePanelCfg = (panel: BoardPanelCfg): BoardPanelCfg => {
@@ -133,6 +135,14 @@ export const sanitizePanelCfg = (panel: BoardPanelCfg): BoardPanelCfg => {
   }
   if (typeof out.isUntagged !== 'boolean') {
     delete (out as Partial<BoardPanelCfg>).isUntagged;
+  }
+  const excludedProjectIds = Array.isArray(out.excludedProjectIds)
+    ? out.excludedProjectIds.filter((id) => typeof id === 'string' && id !== '')
+    : [];
+  if (excludedProjectIds.length) {
+    out.excludedProjectIds = excludedProjectIds;
+  } else {
+    delete (out as Partial<BoardPanelCfg>).excludedProjectIds;
   }
 
   return out;
@@ -281,6 +291,9 @@ export const panelToCriteria = (panel: BoardPanelCfg): TaskCriteria => {
     : (panel.projectIds ?? []).filter((id) => id !== '');
   if (projectIds.length) {
     criteria.projectIds = projectIds;
+  }
+  if (panel.excludedProjectIds?.length) {
+    criteria.excludedProjectIds = panel.excludedProjectIds;
   }
   if (panel.taskDoneState === BoardPanelCfgTaskDoneState.Done) criteria.done = 'done';
   if (panel.taskDoneState === BoardPanelCfgTaskDoneState.UnDone) {
@@ -468,6 +481,9 @@ export const criteriaToPanelFields = (criteria: TaskCriteria): Partial<BoardPane
   }
   if (criteria.isUntagged) fields.isUntagged = true;
   if (criteria.projectIds?.length) fields.projectIds = criteria.projectIds;
+  if (criteria.excludedProjectIds?.length) {
+    fields.excludedProjectIds = criteria.excludedProjectIds;
+  }
   if (criteria.plannedDate === 'none') {
     fields.scheduledState = BoardPanelCfgScheduledState.NotScheduled;
   } else if (criteria.plannedDate) {

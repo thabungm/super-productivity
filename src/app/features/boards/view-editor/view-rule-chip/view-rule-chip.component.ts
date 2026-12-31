@@ -37,6 +37,7 @@ import { isTouchActive } from '../../../../util/input-intent';
 import {
   getRuleValue,
   getTagsMatch,
+  isProjectRule,
   OTHER_VALUE,
   RulePart,
   RuleValue,
@@ -44,6 +45,7 @@ import {
   TAGS_MATCH_OPTIONS,
   TagRuleId,
   VIEW_RULE_OPTIONS,
+  withExcludedProjectToggled,
   withIdToggled,
   withProjectToggled,
   withRuleValue,
@@ -123,7 +125,7 @@ export class ViewRuleChipComponent {
     const rule = this.part().rule;
     if (rule in VIEW_RULE_OPTIONS) return 'select';
     if (rule === 'includedTags' || rule === 'excludedTags') return 'tags';
-    return rule === 'project' ? 'project' : 'flag';
+    return isProjectRule(rule) ? 'project' : 'flag';
   });
 
   // Select rules
@@ -181,7 +183,12 @@ export class ViewRuleChipComponent {
     this.kind() === 'tags' ? getTagsMatch(this.panel(), this._tagRule()) : null,
   );
 
-  // Project rule
+  // Project rules (Project, Excluded Projects)
+  private readonly _projectIds = computed(() =>
+    this.part().rule === 'excludedProjects'
+      ? this.panel().excludedProjectIds
+      : this.panel().projectIds,
+  );
   readonly isProjectFilterShown = computed(
     () =>
       this.kind() === 'project' &&
@@ -189,7 +196,7 @@ export class ViewRuleChipComponent {
   );
   readonly projectRows = computed(() => {
     if (this.kind() !== 'project') return [];
-    const selected = new Set(this.panel().projectIds ?? []);
+    const selected = new Set(this._projectIds() ?? []);
     const folders = this._menuTreeService.projectFolderMap();
     const projects = byTitle(this._projectService.listInTreeOrder(), this.filter(), (p) =>
       getProjectDisplayTitle(p, this._translateService),
@@ -287,6 +294,10 @@ export class ViewRuleChipComponent {
   }
 
   toggleProject(id: string): void {
-    this.panelChange.emit(withProjectToggled(this.panel(), id));
+    this.panelChange.emit(
+      this.part().rule === 'excludedProjects'
+        ? withExcludedProjectToggled(this.panel(), id)
+        : withProjectToggled(this.panel(), id),
+    );
   }
 }

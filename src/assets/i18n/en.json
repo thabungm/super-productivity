@@ -216,6 +216,7 @@
         "RULES": "Rules",
         "RULE_BACKLOG": "Backlog",
         "RULE_DONE": "Completion",
+        "RULE_EXCLUDED_PROJECTS": "Excluded Projects",
         "RULE_UNTAGGED": "Without tags",
         "SECTION_ACTIONS": "More actions for {{title}}",
         "SECTION_NR": "Section {{nr}}",

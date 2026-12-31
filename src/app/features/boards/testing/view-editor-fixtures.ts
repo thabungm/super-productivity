@@ -72,6 +72,12 @@ export const UNTOUCHED_SAVE_FIXTURES: UntouchedSaveFixture[] = [
     board('deletedProject', [panel({ id: 'a', projectIds: ['p1', 'deleted-project'] })]),
   ),
   same(
+    'an excludedProjectIds panel, a deleted id kept',
+    board('excludedProjects', [
+      panel({ id: 'a', excludedProjectIds: ['p1', 'deleted-project'] }),
+    ]),
+  ),
+  same(
     "dueState: 'none'",
     board('dueNone', [
       panel({

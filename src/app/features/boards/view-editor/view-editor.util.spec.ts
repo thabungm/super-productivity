@@ -27,6 +27,7 @@ import {
   VIEW_RULE_ORDER,
   withoutRule,
   withPlannedDateChoice,
+  withExcludedProjectToggled,
   withRuleAdded,
   withProjectToggled,
   withRuleValue,
@@ -59,6 +60,7 @@ describe('view editor rules', () => {
       getSetRules(
         panel({
           projectIds: ['deleted-project'],
+          excludedProjectIds: ['x'],
           backlogState: BoardPanelCfgTaskTypeFilter.OnlyBacklog,
           excludedTagIds: ['a'],
           isUntagged: true,
@@ -73,6 +75,7 @@ describe('view editor rules', () => {
       ),
     ).toEqual([
       'project',
+      'excludedProjects',
       'backlog',
       'excludedTags',
       'untagged',
@@ -110,6 +113,7 @@ describe('view editor rules', () => {
     );
     // Project and tags start empty: no rule until something is picked.
     expect(withRuleAdded(panel(), 'project')).toEqual(panel());
+    expect(withRuleAdded(panel(), 'excludedProjects')).toEqual(panel());
     expect(withRuleAdded(panel(), 'includedTags')).toEqual(panel());
   });
 
@@ -129,10 +133,15 @@ describe('view editor rules', () => {
     expect(getRuleConflict(['untagged'], 'excludedTags')).toBe('untagged');
     expect(getRuleConflict(['includedTags'], 'excludedTags')).toBeUndefined();
     // Only those pairs: every other rule combines.
+    const paired = [
+      'untagged',
+      'includedTags',
+      'excludedTags',
+      'project',
+      'excludedProjects',
+    ];
     for (const rule of VIEW_RULE_ORDER) {
-      const others = VIEW_RULE_ORDER.filter(
-        (r) => r !== rule && !['untagged', 'includedTags', 'excludedTags'].includes(r),
-      );
+      const others = VIEW_RULE_ORDER.filter((r) => r !== rule && !paired.includes(r));
       expect(getRuleConflict(others, rule)).withContext(rule).toBeUndefined();
     }
     // A stored panel with both shows both.
@@ -141,6 +150,27 @@ describe('view editor rules', () => {
         ['untagged', 'excludedTags'].includes(r),
       ),
     ).toEqual(['excludedTags', 'untagged']);
+  });
+
+  it('marks Project and Excluded Projects as conflicting in the menu only', () => {
+    expect(getRuleConflict(['project'], 'excludedProjects')).toBe('project');
+    expect(getRuleConflict(['excludedProjects'], 'project')).toBe('excludedProjects');
+    const where = (shown: Parameters<typeof getAddRuleMenu>[0]): unknown[] =>
+      getAddRuleMenu(shown)[0].items;
+    expect(where(['project'])).toEqual([
+      { rule: 'project', isShown: true },
+      { rule: 'excludedProjects', isShown: false, conflictsWith: 'project' },
+      { rule: 'backlog', isShown: false },
+    ]);
+    expect(where(['excludedProjects'])).toEqual([
+      { rule: 'project', isShown: false, conflictsWith: 'excludedProjects' },
+      { rule: 'excludedProjects', isShown: true },
+      { rule: 'backlog', isShown: false },
+    ]);
+    // A stored panel with both (a released client added projects) shows both.
+    expect(
+      getSetRules(panel({ projectIds: ['a'], excludedProjectIds: ['b'] })).slice(0, 2),
+    ).toEqual(['project', 'excludedProjects']);
   });
 
   it('shows required tags a released client added, not "Without tags"', () => {
@@ -458,6 +488,17 @@ describe('getRuleParts', () => {
     );
   });
 
+  it('lists the known excluded projects and counts a deleted one', () => {
+    expect(parts(panel({ excludedProjectIds: ['p1', 'gone'] }))).toEqual([
+      jasmine.objectContaining({
+        rule: 'excludedProjects',
+        label: T.F.BOARDS.EDITOR.RULE_EXCLUDED_PROJECTS,
+        ids: ['p1'],
+        missingCount: 1,
+      }),
+    ]);
+  });
+
   it('shows a match mode only when it is not the default and there are several tags', () => {
     const match = (fields: Partial<BoardPanelCfg>): (string | undefined)[] =>
       parts(panel(fields)).map((p) => p.match);
@@ -535,5 +576,27 @@ describe('withProjectToggled', () => {
     expect(withProjectToggled(panel({ projectIds: [''] }), 'p1').projectIds).toEqual([
       'p1',
     ]);
+  });
+});
+
+describe('withExcludedProjectToggled', () => {
+  it('adds and removes a project, keeping the others in order', () => {
+    const added = withExcludedProjectToggled(panel(), 'p1');
+    expect(added.excludedProjectIds).toEqual(['p1']);
+    const two = withExcludedProjectToggled(added, 'p2');
+    expect(two.excludedProjectIds).toEqual(['p1', 'p2']);
+    expect(withExcludedProjectToggled(two, 'p1').excludedProjectIds).toEqual(['p2']);
+  });
+
+  it('removes the field when the last project is unticked', () => {
+    const out = withExcludedProjectToggled(panel({ excludedProjectIds: ['p1'] }), 'p1');
+    expect('excludedProjectIds' in out).toBeFalse();
+  });
+
+  it('keeps the id of a deleted project', () => {
+    expect(
+      withExcludedProjectToggled(panel({ excludedProjectIds: ['gone'] }), 'p1')
+        .excludedProjectIds,
+    ).toEqual(['gone', 'p1']);
   });
 });

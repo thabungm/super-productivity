@@ -134,6 +134,29 @@ describe('panel rules', () => {
       });
       expect(getNewTaskFields(panel(), panelToCriteria(panel()))).toEqual({});
     });
+
+    describe('with excluded projects', () => {
+      const projectOf = (fields: Partial<BoardPanelCfg>): string | undefined => {
+        const cfg = panel(fields);
+        return getNewTaskFields(cfg, panelToCriteria(cfg)).projectId;
+      };
+
+      it('get the first listed project that is not excluded', () => {
+        expect(projectOf({ projectIds: ['A', 'B'], excludedProjectIds: ['A'] })).toBe(
+          'B',
+        );
+      });
+
+      it('get no project from an exclusion alone (the default project applies)', () => {
+        expect(projectOf({ excludedProjectIds: ['A'] })).toBeUndefined();
+      });
+
+      it('get no project when every listed project is excluded', () => {
+        expect(
+          projectOf({ projectIds: ['A'], excludedProjectIds: ['A'] }),
+        ).toBeUndefined();
+      });
+    });
   });
 
   describe('add-task bar choices', () => {
@@ -156,6 +179,17 @@ describe('panel rules', () => {
       expect(isHiddenByBarChoices({ tagIds: ['a'] })).toBeTrue();
       expect(isHiddenByBarChoices({ isUnschedule: true })).toBeTrue();
       expect(isHiddenByBarChoices(null)).toBeTrue();
+    });
+
+    it('hides a new Inbox task when the view excludes the Inbox', () => {
+      const changes = getPanelChangesToMatch(
+        task('new', { projectId: 'INBOX_PROJECT' }),
+        panelToCriteria(panel({ excludedProjectIds: ['INBOX_PROJECT'] })),
+        ctx,
+        new Set(),
+      );
+      expect(changes).toBeNull();
+      expect(isHiddenByBarChoices(changes)).toBeTrue();
     });
   });
 
