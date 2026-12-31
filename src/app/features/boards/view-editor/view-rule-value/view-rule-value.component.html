@@ -13,7 +13,7 @@
 @if (part().missingCount) {
   <span class="note note--warn">
     <mat-icon aria-hidden="true">warning_amber</mat-icon>
-    @if (part().rule === 'project') {
+    @if (isProjectPart()) {
       {{
         part().missingCount === 1
           ? (T.F.BOARDS.EDITOR.DELETED_PROJECT | translate)

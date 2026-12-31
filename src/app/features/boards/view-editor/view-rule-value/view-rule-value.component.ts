@@ -3,7 +3,7 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { T } from '../../../../t.const';
 import { TagComponent, TagComponentTag } from '../../../tag/tag/tag.component';
-import { RulePart } from '../view-editor.util';
+import { isProjectRule, RulePart } from '../view-editor.util';
 
 /**
  * A rule as `Label: value`, inline: the option, the tags or projects with
@@ -20,10 +20,12 @@ import { RulePart } from '../view-editor.util';
 })
 export class ViewRuleValueComponent {
   readonly part = input.required<RulePart>();
-  /** The tags (or, for the project rule, projects) by id. */
+  /** The tags (or, for the project rules, projects) by id. */
   readonly items = input<ReadonlyMap<string, TagComponentTag>>(new Map());
 
   protected readonly T = T;
+
+  readonly isProjectPart = computed(() => isProjectRule(this.part().rule));
 
   readonly shownItems = computed(() => {
     const items = this.items();

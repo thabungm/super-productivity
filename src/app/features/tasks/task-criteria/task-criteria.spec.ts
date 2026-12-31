@@ -181,6 +181,30 @@ describe('matchesTaskCriteria', () => {
     expect(matches({}, { backlog: 'exclude' }, backlogCtx)).toBeFalse();
   });
 
+  describe('excluded projects', () => {
+    it("doesn't match a task of an excluded project", () => {
+      expect(matches({ projectId: 'someday' }, { excludedProjectIds: ['someday'] })).toBe(
+        false,
+      );
+    });
+
+    it('matches Inbox tasks and tasks of every other project', () => {
+      const criteria: TaskCriteria = { excludedProjectIds: ['someday'] };
+      expect(matches({ projectId: 'INBOX_PROJECT' }, criteria)).toBeTrue();
+      expect(matches({ projectId: 'work' }, criteria)).toBeTrue();
+    });
+
+    it('applies both a project list and an exclusion', () => {
+      const criteria: TaskCriteria = {
+        projectIds: ['a', 'b'],
+        excludedProjectIds: ['a'],
+      };
+      expect(matches({ projectId: 'a' }, criteria)).toBeFalse();
+      expect(matches({ projectId: 'b' }, criteria)).toBeTrue();
+      expect(matches({ projectId: 'c' }, criteria)).toBeFalse();
+    });
+  });
+
   it('estimate and time spent: none or a minimum', () => {
     expect(matches({ timeEstimate: 0 }, { estimate: 'none' })).toBeTrue();
     expect(matches({ timeEstimate: 30 * 60000 }, { estimate: 30 * 60000 })).toBeTrue();
@@ -306,6 +330,42 @@ describe('getChangesToMatch', () => {
         },
       ),
     ).toEqual({ priority: null, isDone: false, projectId: 'p1', tagIds: ['a'] });
+  });
+
+  describe('excluded projects', () => {
+    it('refuses a task of an excluded project without guessing a project', () => {
+      expect(
+        changesFor({ projectId: 'someday' }, { excludedProjectIds: ['someday'] }),
+      ).toBe(null);
+    });
+
+    it('moves into the first listed project that is not excluded', () => {
+      expect(
+        changesFor(
+          { projectId: 'c' },
+          { projectIds: ['a', 'b'], excludedProjectIds: ['a'] },
+        ),
+      ).toEqual({ projectId: 'b' });
+    });
+
+    it('refuses when every listed project is excluded', () => {
+      expect(
+        changesFor({ projectId: 'c' }, { projectIds: ['a'], excludedProjectIds: ['a'] }),
+      ).toBeNull();
+    });
+
+    it('applies the other rules to a task of an allowed project, keeping its project', () => {
+      const changes = changesFor(
+        { projectId: 'work' },
+        { excludedProjectIds: ['someday'], priority: 3 },
+      );
+      expect(changes).toEqual({ priority: 3 });
+      expect(changes && 'projectId' in changes).toBeFalse();
+    });
+
+    it('still refuses an empty project list', () => {
+      expect(changesFor({ projectId: 'c' }, { projectIds: [] })).toBeNull();
+    });
   });
 
   it('asks for a date when a rule only needs "scheduled"', () => {

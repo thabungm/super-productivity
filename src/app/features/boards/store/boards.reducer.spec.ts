@@ -351,6 +351,35 @@ describe('Boards Reducer - panel cfg sanitization', () => {
     expect(panel.sortDir).toBe('desc');
     expect('sortByDue' in panel).toBe(false);
   });
+
+  it('stores no empty excludedProjectIds in updateBoard, and keeps a real one', () => {
+    const state: BoardsState = {
+      boardCfgs: [makeBoard({ id: 'b1', panels: [makePanel({ id: 'p1' })] })],
+    };
+    const updates = {
+      panels: [
+        makePanel({ id: 'p1', excludedProjectIds: [] }),
+        makePanel({ id: 'p2', excludedProjectIds: ['p1'] }),
+      ],
+    };
+
+    const result = boardsReducer(state, BoardsActions.updateBoard({ id: 'b1', updates }));
+
+    const [empty, kept] = result.boardCfgs[0].panels;
+    expect('excludedProjectIds' in empty).toBe(false);
+    expect(kept.excludedProjectIds).toEqual(['p1']);
+  });
+
+  it("stores no [''] excludedProjectIds on addBoard", () => {
+    const board = makeBoard({
+      id: 'new',
+      panels: [makePanel({ id: 'p1', excludedProjectIds: [''] })],
+    });
+
+    const result = boardsReducer({ boardCfgs: [] }, BoardsActions.addBoard({ board }));
+
+    expect('excludedProjectIds' in result.boardCfgs[0].panels[0]).toBe(false);
+  });
 });
 
 describe('Boards Reducer - loadAllData with malformed payload (#7666)', () => {

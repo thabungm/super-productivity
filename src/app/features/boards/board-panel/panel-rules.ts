@@ -67,7 +67,8 @@ export const getNewTaskTagsToRemove = (cfg: BoardPanelCfg): string[] => {
 /**
  * The fields a new task gets on creation: tags, done state, project and
  * priority. Dates, deadline and backlog are applied after creation
- * (`afterTaskAdd`).
+ * (`afterTaskAdd`). Project: the rule's first project that isn't excluded,
+ * else none (the panel falls back to the default project).
  */
 export const getNewTaskFields = (
   cfg: BoardPanelCfg,
@@ -75,9 +76,10 @@ export const getNewTaskFields = (
 ): Partial<TaskCopy> => {
   const tagsToAdd = getNewTaskTagsToAdd(cfg);
   const priority = criteria.priority;
+  const excluded = criteria.excludedProjectIds ?? [];
   const firstProjectId = isAllProjects(cfg.projectIds)
     ? undefined
-    : firstSpecificProjectId(cfg.projectIds);
+    : firstSpecificProjectId(cfg.projectIds?.filter((id) => !excluded.includes(id)));
   return {
     ...(tagsToAdd.length ? { tagIds: tagsToAdd } : {}),
     ...(cfg.taskDoneState === BoardPanelCfgTaskDoneState.Done ? { isDone: true } : {}),

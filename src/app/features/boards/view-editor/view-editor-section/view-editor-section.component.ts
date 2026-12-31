@@ -34,6 +34,7 @@ import {
   getCountLabel,
   getRuleParts,
   getSetRules,
+  isProjectRule,
   isRuleSet,
   RuleKnownIds,
   RulePart,
@@ -49,6 +50,7 @@ let nextSectionId = 0;
 /** Rules that start empty when added: their chip's menu opens to fill them. */
 const EMPTY_ADDED_RULES: ReadonlySet<ViewRuleId> = new Set([
   'project',
+  'excludedProjects',
   'includedTags',
   'excludedTags',
 ]);
@@ -279,7 +281,7 @@ export class ViewEditorSectionComponent {
   private _toShown(rules: readonly ViewRuleId[]): ShownPart[] {
     return getRuleParts(this.panel(), rules, this._known()).map((part) => ({
       part,
-      items: part.rule === 'project' ? this._projectsById() : this._tagsById(),
+      items: isProjectRule(part.rule) ? this._projectsById() : this._tagsById(),
     }));
   }
 

@@ -297,6 +297,57 @@ describe('ViewEditorSectionComponent', () => {
     expect(overlay.querySelector('.mat-mdc-menu-panel')).not.toBeNull();
   });
 
+  describe('the Excluded Projects rule', () => {
+    const NINE_PROJECTS = Array.from({ length: 9 }, (_, i) => ({
+      id: `p${i}`,
+      title: `Project ${i}`,
+    }));
+
+    it('opens its project menu when added, and ticks a project into the rule', async () => {
+      projects.set(NINE_PROJECTS);
+      await render();
+      fixture.componentInstance.addRule('excludedProjects');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // The project menu, with its filter from 9 projects, not a tag menu.
+      expect(overlay.querySelector('.menu-filter input')).not.toBeNull();
+      const rows = Array.from(overlay.querySelectorAll('[role="menuitemcheckbox"]'));
+      expect(rows.map((row) => text(row))).toEqual(NINE_PROJECTS.map((p) => p.title));
+      expect(text(overlay)).not.toContain(T.F.BOARDS.EDITOR.CREATE_TAG);
+
+      (rows[1] as HTMLElement).click();
+      fixture.detectChanges();
+      expect(emitted.at(-1)?.excludedProjectIds).toEqual(['p1']);
+      expect(emitted.at(-1)?.projectIds).toEqual(['']);
+      expect(overlay.querySelector('.mat-mdc-menu-panel')).not.toBeNull();
+    });
+
+    it('shows its projects on the chip and counts a deleted one as a project', async () => {
+      projects.set(NINE_PROJECTS);
+      const el = await render({ excludedProjectIds: ['p2', 'gone'] });
+
+      const chip = el.querySelector('view-rule-chip[data-rule="excludedProjects"]')!;
+      expect(text(chip)).toContain(T.F.BOARDS.EDITOR.RULE_EXCLUDED_PROJECTS);
+      expect(chip.querySelectorAll('tag').length).toBe(1);
+      expect(text(chip)).toContain('Project 2');
+      expect(text(chip)).toContain(T.F.BOARDS.EDITOR.DELETED_PROJECT);
+      expect(text(chip)).not.toContain(T.F.BOARDS.EDITOR.MISSING_TAG);
+    });
+
+    it('is offered next to Project only as a conflict', async () => {
+      const el = await render({ projectIds: ['p0'] });
+      (el.querySelector('view-add-rule-chip .add-rule') as HTMLElement).click();
+      fixture.detectChanges();
+      const excluded = menuItems().find((i) =>
+        text(i).includes(T.F.BOARDS.EDITOR.RULE_EXCLUDED_PROJECTS),
+      )!;
+      expect(excluded.disabled).toBeTrue();
+      expect(text(excluded)).toContain(T.F.BOARDS.EDITOR.CONFLICTS_WITH);
+    });
+  });
+
   it('does not offer the virtual Today tag in a tag menu', async () => {
     const el = await render({ includedTagIds: ['urgent'] });
     tags.set([...TAGS, { id: TODAY_TAG.id, title: 'Today' }]);

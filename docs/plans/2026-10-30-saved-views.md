@@ -110,7 +110,9 @@ OmniFocus 4, Vikunja), not hands-on.
   extended, never changed or given another meaning; an unknown new word reads
   as "any" here. Types: `dueState`, `deadlineState`, `estimateRule`,
   `timeSpentRule`, `priorityRule` and `sortKey` are strings, `isUntagged` a
-  boolean, `boardCols` a number. Words: the `TaskDateRule` strings for the date
+  boolean, `excludedProjectIds` a string array (added 2026-12 for #12910:
+  absent or empty = no exclusion; released clients ignore it), `boardCols` a
+  number. Words: the `TaskDateRule` strings for the date
   rules; `'none'`; estimate and time-spent minimums as decimal ms strings
   (`'1800000'`); priority `'1'`..`'3'`; `sortBy` wins over `sortKey`;
   `cols <= 1` means a list; `boardCols` is an integer ≥ 2 and is never removed.

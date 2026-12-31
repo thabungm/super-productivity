@@ -656,6 +656,32 @@ describe('BoardPanelComponent - Tag match mode, sort, inline-create computeds', 
       expect(ids).toContain('p2-task');
       expect(ids).not.toContain('other-task');
     });
+
+    it('hides the tasks of excluded projects and shows every other project', async () => {
+      await setup([
+        mkTask({ id: 'someday-task', projectId: 'someday' }),
+        mkTask({ id: 'inbox-task', projectId: 'INBOX_PROJECT' }),
+        mkTask({ id: 'other-task', projectId: 'other' }),
+      ]);
+      fixture.componentRef.setInput('panelCfg', {
+        id: 'p',
+        title: 'P',
+        taskIds: [],
+        includedTagIds: [],
+        excludedTagIds: [],
+        taskDoneState: 1,
+        scheduledState: 1,
+        isParentTasksOnly: false,
+        projectIds: [''],
+        excludedProjectIds: ['someday'],
+      } as BoardPanelCfg);
+      fixture.detectChanges();
+
+      const ids = component.tasks().map((t) => t.id);
+      expect(ids).not.toContain('someday-task');
+      expect(ids).toContain('inbox-task');
+      expect(ids).toContain('other-task');
+    });
   });
 
   describe('additionalTaskFields - projectId assignment', () => {
@@ -693,6 +719,25 @@ describe('BoardPanelComponent - Tag match mode, sort, inline-create computeds', 
       fixture.detectChanges();
 
       expect(component.additionalTaskFields().projectId).toBeUndefined();
+    });
+
+    it('skips an excluded project', async () => {
+      await setup([]);
+      fixture.componentRef.setInput('panelCfg', {
+        id: 'p',
+        title: 'P',
+        taskIds: [],
+        includedTagIds: [],
+        excludedTagIds: [],
+        taskDoneState: 1,
+        scheduledState: 1,
+        isParentTasksOnly: false,
+        projectIds: ['p1', 'p2'],
+        excludedProjectIds: ['p1'],
+      } as BoardPanelCfg);
+      fixture.detectChanges();
+
+      expect(component.additionalTaskFields().projectId).toBe('p2');
     });
   });
 
@@ -1972,6 +2017,46 @@ describe('BoardPanelComponent - drop()', () => {
       expect(component.canEnter(untagged)).toBeFalse();
       expect(await component.moveTasks(['a'])).toBeTrue();
       expect(dispatchedTagIds()).toEqual([]);
+    });
+  });
+
+  describe('an Excluded Projects rule', () => {
+    type CardDrag = Parameters<BoardPanelComponent['canEnterCard']>[0];
+    const drag = (task: TaskCopy): CardDrag => ({ data: task }) as CardDrag;
+    const panel = (overrides: Partial<BoardPanelCfg>): BoardPanelCfg =>
+      ({ ...DEFAULT_PANEL_CFG, id: 'p', taskIds: [], ...overrides }) as BoardPanelCfg;
+
+    it('refuses a task of an excluded project, without changing its project', async () => {
+      const task = mkTask({ id: 'a', projectId: 'someday' });
+      await setup([task]);
+      fixture.componentRef.setInput(
+        'panelCfg',
+        panel({ excludedProjectIds: ['someday'], priorityRule: '3' }),
+      );
+      fixture.detectChanges();
+
+      expect(component.canEnter(task)).toBeFalse();
+      expect(component.canEnterCard(drag(task))).toBeFalse();
+      expect(await component.moveTasks(['a'])).toBeFalse();
+      expect(snackOpenSpy).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ msg: T.F.BOARDS.V.S_CANT_MOVE_HERE }),
+      );
+      expect(dispatchSpy).not.toHaveBeenCalled();
+      // The user can still pick another project in the add bar.
+      expect(component.isAddTaskHidden()).toBeFalse();
+    });
+
+    it('lets an Inbox task in', async () => {
+      const task = mkTask({ id: 'a', projectId: 'INBOX_PROJECT' });
+      await setup([task]);
+      fixture.componentRef.setInput(
+        'panelCfg',
+        panel({ excludedProjectIds: ['someday'] }),
+      );
+      fixture.detectChanges();
+
+      expect(component.canEnter(task)).toBeTrue();
+      expect(component.canEnterCard(drag(task))).toBeTrue();
     });
   });
 

@@ -49,6 +49,8 @@ export interface TaskCriteria {
   isUntagged?: boolean;
   /** Absent = every project. */
   projectIds?: string[];
+  /** Tasks of these projects never match. Absent = none excluded. */
+  excludedProjectIds?: string[];
   done?: 'done' | 'undone';
   isParentOnly?: boolean;
   scheduled?: 'scheduled' | 'unscheduled';

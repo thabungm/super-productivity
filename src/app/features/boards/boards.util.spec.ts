@@ -574,6 +574,15 @@ describe('doesTaskMatchPanel', () => {
     });
   });
 
+  describe('excludedProjectIds', () => {
+    it("hides the excluded project's tasks and shows the Inbox's", () => {
+      const panel = mkPanel({ excludedProjectIds: ['someday'] });
+      expect(match(mkTask({ projectId: 'someday' }), panel)).toBe(false);
+      expect(match(mkTask({ projectId: INBOX_PROJECT.id }), panel)).toBe(true);
+      expect(match(mkTask({ projectId: 'created-later' }), panel)).toBe(true);
+    });
+  });
+
   describe('scheduledState', () => {
     it('Scheduled: requires a due date', () => {
       const panel = mkPanel({ scheduledState: BoardPanelCfgScheduledState.Scheduled });
@@ -871,6 +880,13 @@ describe('panelToCriteria: rules added for views', () => {
     expect(panelToCriteria(panel({ projectIds: [''] })).projectIds).toBeUndefined();
   });
 
+  it('maps excluded projects, and none to no key', () => {
+    expect(
+      panelToCriteria(panel({ excludedProjectIds: ['p1'] })).excludedProjectIds,
+    ).toEqual(['p1']);
+    expect('excludedProjectIds' in panelToCriteria(panel({}))).toBeFalse();
+  });
+
   it('ignores values it does not know (written by a newer client)', () => {
     const criteria = panelToCriteria(
       panel({
@@ -934,6 +950,32 @@ describe('sanitizePanelCfg: rule fields', () => {
     expect('priorityRule' in out).toBeFalse();
     expect('sortKey' in out).toBeFalse();
     expect('isUntagged' in out).toBeFalse();
+  });
+
+  describe('excludedProjectIds', () => {
+    const sanitizeWith = (value: unknown): BoardPanelCfg =>
+      sanitizePanelCfg({ ...basePanel, excludedProjectIds: value } as BoardPanelCfg);
+
+    it('deletes an empty or malformed list, so no op carries an empty exclusion', () => {
+      for (const value of [[], null, [''], 'p1', [1]]) {
+        expect('excludedProjectIds' in sanitizeWith(value))
+          .withContext(JSON.stringify(value))
+          .toBeFalse();
+      }
+    });
+
+    it("drops '' entries and keeps the ids in order", () => {
+      expect(sanitizeWith(['', 'p1', 'p2']).excludedProjectIds).toEqual(['p1', 'p2']);
+    });
+
+    it('adds no key to a panel without the field', () => {
+      expect('excludedProjectIds' in sanitizePanelCfg({ ...basePanel })).toBeFalse();
+    });
+
+    it('is idempotent', () => {
+      const once = sanitizeWith(['', 'p1', 'deleted-project']);
+      expect(sanitizePanelCfg(once)).toEqual(once);
+    });
   });
 });
 
@@ -1076,6 +1118,13 @@ describe('criteriaToPanelFields', () => {
     );
     // A column can't say "matches nothing"; callers handle isNoMatch first.
     expect(criteriaToPanelFields({ isNoMatch: true }).projectIds).toBeUndefined();
+  });
+
+  it('maps excluded projects back, and none to no key', () => {
+    expect(
+      criteriaToPanelFields({ excludedProjectIds: ['p1'] }).excludedProjectIds,
+    ).toEqual(['p1']);
+    expect('excludedProjectIds' in criteriaToPanelFields({})).toBeFalse();
   });
 });
 
