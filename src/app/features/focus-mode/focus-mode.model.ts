@@ -44,6 +44,9 @@ export interface FocusModeState {
 
   // Task tracking during breaks
   pausedTaskId: string | null;
+  // Task offered on the Main screen for the next session after a break that
+  // starts none (Flowtime). Shown, not tracked, until Start (#12923).
+  nextSessionTaskId?: string | null;
 
   // Internal flag: tracks if break resume is in progress
   _isResumingBreak: boolean;

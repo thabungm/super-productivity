@@ -492,6 +492,53 @@ describe('FocusModeReducer', () => {
       expect(result.timer.isRunning).toBe(false);
       expect(result.timer.purpose).toBeNull();
     });
+
+    // Bug #12923: the task paused for the break stays ready for the next session
+    it('keeps the paused task ready for the next session when a break is skipped or finished (flowtime-break-tracking AC10)', () => {
+      for (const action of [
+        a.skipBreak({ pausedTaskId: 't1' }),
+        a.completeBreak({ pausedTaskId: 't1' }),
+      ]) {
+        const breakState = {
+          ...initialState,
+          timer: {
+            isRunning: true,
+            startedAt: Date.now(),
+            elapsed: 0,
+            duration: 300000,
+            purpose: 'break' as const,
+          },
+          currentScreen: FocusScreen.Break,
+          pausedTaskId: 't1',
+        };
+
+        const result = focusModeReducer(breakState, action);
+
+        expect(result.nextSessionTaskId).toBe('t1');
+        expect(result.pausedTaskId).toBeNull();
+      }
+    });
+
+    it('stages nothing when a break ends without a paused task', () => {
+      const result = focusModeReducer(
+        { ...initialState, currentScreen: FocusScreen.Break },
+        a.skipBreak({ pausedTaskId: undefined }),
+      );
+
+      expect(result.nextSessionTaskId).toBeNull();
+    });
+
+    it('clears the kept task when a session starts or is cancelled (flowtime-break-tracking AC10)', () => {
+      const stagedState = { ...initialState, nextSessionTaskId: 't1' };
+
+      expect(
+        focusModeReducer(stagedState, a.startFocusSession({ duration: 0, taskId: 't1' }))
+          .nextSessionTaskId,
+      ).toBeNull();
+      expect(
+        focusModeReducer(stagedState, a.cancelFocusSession()).nextSessionTaskId,
+      ).toBeNull();
+    });
   });
 
   describe('timer tick action', () => {

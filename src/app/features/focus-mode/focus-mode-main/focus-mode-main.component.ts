@@ -34,7 +34,10 @@ import {
   startFocusSession,
   unPauseFocusSession,
 } from '../store/focus-mode.actions';
-import { selectPausedTaskId } from '../store/focus-mode.selectors';
+import {
+  selectNextSessionTaskId,
+  selectPausedTaskId,
+} from '../store/focus-mode.selectors';
 import { TaskSharedActions } from '../../../root-store/meta/task-shared.actions';
 import { SimpleCounterService } from '../../simple-counter/simple-counter.service';
 import { SimpleCounter } from '../../simple-counter/simple-counter.model';
@@ -184,6 +187,15 @@ export class FocusModeMainComponent {
     ),
   );
 
+  // After a Flowtime break the paused task stays ready for the next session
+  // without being tracked, so one press on Start continues it (#12923).
+  private readonly _nextSessionTaskId = this._store.selectSignal(selectNextSessionTaskId);
+  private readonly _nextSessionTask = toSignal(
+    toObservable(this._nextSessionTaskId).pipe(
+      switchMap((id) => (id ? this.taskService.getByIdLive$(id) : of(null))),
+    ),
+  );
+
   readonly displayedTask = computed(() => {
     if (this.mainState() !== FocusMainUIState.InProgress && this._pendingTaskId()) {
       return this._pendingTask() ?? null;
@@ -192,6 +204,10 @@ export class FocusModeMainComponent {
     if (tracked) return tracked;
     if (this.focusModeService.isSessionPaused()) {
       return this._pausedTask() ?? null;
+    }
+    if (this.mainState() !== FocusMainUIState.InProgress) {
+      const next = this._nextSessionTask();
+      if (next && !next.isDone) return next;
     }
     return null;
   });

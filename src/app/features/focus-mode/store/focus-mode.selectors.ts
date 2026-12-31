@@ -123,6 +123,12 @@ export const selectPausedTaskId = createSelector(
   (state) => state.pausedTaskId,
 );
 
+// Task offered for the next session after a break
+export const selectNextSessionTaskId = createSelector(
+  selectFocusModeState,
+  (state) => state.nextSessionTaskId ?? null,
+);
+
 // Internal flag for break resume tracking
 export const selectIsResumingBreak = createSelector(
   selectFocusModeState,

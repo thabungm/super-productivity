@@ -950,6 +950,43 @@ describe('FocusModeEffects', () => {
           done();
         });
       });
+
+      // Bug #12923: Flowtime starts no session after its break, so tracking stays stopped
+      it('should NOT resume the paused task after a Flowtime break (flowtime-break-tracking AC2)', (done) => {
+        const pausedTaskId = 'test-paused-task-id';
+        store.overrideSelector(selectTaskEntities, {
+          [pausedTaskId]: { ...DEFAULT_TASK, id: pausedTaskId, projectId: 'INBOX' },
+        });
+        store.overrideSelector(selectors.selectMode, FocusModeMode.Flowtime);
+        store.refreshState();
+        strategyFactoryMock.getStrategy.and.returnValue({
+          initialSessionDuration: 0,
+          shouldStartBreakAfterSession: false,
+          shouldAutoStartNextSession: false,
+          getBreakDuration: () => null,
+        });
+        actions$ = of(actions.completeBreak({ pausedTaskId }));
+
+        effects.resumeTrackingOnBreakComplete$.pipe(toArray()).subscribe((result) => {
+          expect(result).toEqual([]);
+          done();
+        });
+      });
+
+      it('finishing a Pomodoro break resumes the paused task (flowtime-break-tracking AC5)', (done) => {
+        const pausedTaskId = 'test-paused-task-id';
+        store.overrideSelector(selectTaskEntities, {
+          [pausedTaskId]: { ...DEFAULT_TASK, id: pausedTaskId, projectId: 'INBOX' },
+        });
+        store.overrideSelector(selectors.selectMode, FocusModeMode.Pomodoro);
+        store.refreshState();
+        actions$ = of(actions.completeBreak({ pausedTaskId }));
+
+        effects.resumeTrackingOnBreakComplete$.pipe(toArray()).subscribe((result) => {
+          expect(result).toEqual([setCurrentTask({ id: pausedTaskId })]);
+          done();
+        });
+      });
     });
 
     describe('combined behavior', () => {
@@ -1006,21 +1043,43 @@ describe('FocusModeEffects', () => {
       });
     });
 
-    it('should dispatch setCurrentTask when pausedTaskId is provided', (done) => {
+    // Bug #12923: Flowtime starts no session after its break, so tracking stays stopped
+    it('should NOT resume the paused task when no next session auto-starts (flowtime-break-tracking AC1, AC9)', (done) => {
       const pausedTaskId = 'test-paused-task-id';
+      store.overrideSelector(selectTaskEntities, {
+        [pausedTaskId]: { ...DEFAULT_TASK, id: pausedTaskId, projectId: 'INBOX' },
+      });
       actions$ = of(actions.skipBreak({ pausedTaskId }));
-      store.overrideSelector(selectors.selectMode, FocusModeMode.Countdown);
+      store.overrideSelector(selectors.selectMode, FocusModeMode.Flowtime);
       store.refreshState();
 
       strategyFactoryMock.getStrategy.and.returnValue({
-        initialSessionDuration: 25 * 60 * 1000,
+        initialSessionDuration: 0,
         shouldStartBreakAfterSession: false,
         shouldAutoStartNextSession: false,
         getBreakDuration: () => null,
       });
 
-      effects.skipBreak$.pipe(take(1)).subscribe((action) => {
-        expect(action).toEqual(setCurrentTask({ id: pausedTaskId }));
+      effects.skipBreak$.pipe(toArray()).subscribe((result) => {
+        expect(result).toEqual([]);
+        done();
+      });
+    });
+
+    it('skipping a Pomodoro break resumes the paused task, then starts the next session (flowtime-break-tracking AC4)', (done) => {
+      const pausedTaskId = 'test-paused-task-id';
+      store.overrideSelector(selectTaskEntities, {
+        [pausedTaskId]: { ...DEFAULT_TASK, id: pausedTaskId, projectId: 'INBOX' },
+      });
+      actions$ = of(actions.skipBreak({ pausedTaskId }));
+      store.overrideSelector(selectors.selectMode, FocusModeMode.Pomodoro);
+      store.refreshState();
+
+      effects.skipBreak$.pipe(toArray()).subscribe((result) => {
+        expect(result).toEqual([
+          setCurrentTask({ id: pausedTaskId }),
+          actions.startFocusSession({ duration: 25 * 60 * 1000 }),
+        ]);
         done();
       });
     });

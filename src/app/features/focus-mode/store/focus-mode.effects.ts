@@ -653,6 +653,7 @@ export class FocusModeEffects {
 
   // Effect 1: Resume tracking after break
   // Bug #6726 fix: Don't override if user is already tracking a different task
+  // Bug #12923 fix: Only resume when the next session auto-starts (see skipBreak$)
   resumeTrackingOnBreakComplete$ = createEffect(() =>
     this.actions$.pipe(
       ofType(actions.completeBreak),
@@ -660,9 +661,11 @@ export class FocusModeEffects {
       withLatestFrom(
         this.taskService.currentTaskId$,
         this.store.select(selectTaskEntities),
+        this.store.select(selectors.selectMode),
       ),
       filter(
-        ([action, currentTaskId, entities]) =>
+        ([action, currentTaskId, entities, mode]) =>
+          this.strategyFactory.getStrategy(mode).shouldAutoStartNextSession &&
           !currentTaskId &&
           !!entities[action.pausedTaskId!] &&
           !entities[action.pausedTaskId!]!.isDone,
@@ -719,10 +722,18 @@ export class FocusModeEffects {
 
         // Resume task tracking if we paused it during break
         // Bug #6726 fix: Don't override if user is already tracking a different task
+        // Bug #12923 fix: Only resume when the next session starts right away (Pomodoro).
+        // Flowtime starts no session after its break; resuming would track time against
+        // an idle timer. The reducer keeps the task ready for the next Start instead.
         const pausedTask = action.pausedTaskId
           ? entities[action.pausedTaskId]
           : undefined;
-        if (pausedTask && !pausedTask.isDone && !currentTaskId) {
+        if (
+          strategy.shouldAutoStartNextSession &&
+          pausedTask &&
+          !pausedTask.isDone &&
+          !currentTaskId
+        ) {
           actionsToDispatch.push(setCurrentTask({ id: pausedTask.id }));
         }
 
