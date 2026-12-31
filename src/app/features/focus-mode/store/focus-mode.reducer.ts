@@ -134,6 +134,7 @@ export const focusModeReducer = createReducer(
       timer,
       currentScreen: FocusScreen.Main,
       mainState: FocusMainUIState.InProgress,
+      nextSessionTaskId: null,
     };
   }),
 
@@ -198,6 +199,7 @@ export const focusModeReducer = createReducer(
     mainState: FocusMainUIState.Preparation,
     isOverlayShown: false,
     pausedTaskId: null,
+    nextSessionTaskId: null,
     _isOvertimeEnabled: false,
   })),
 
@@ -237,12 +239,16 @@ export const focusModeReducer = createReducer(
     };
   }),
 
-  on(a.skipBreak, a.completeBreak, (state) => ({
+  // The task paused for the break stays ready for the next session: shown on
+  // the Main screen, not tracked (#12923). Pomodoro's auto-started session
+  // clears it right away; Flowtime keeps it until the user presses Start.
+  on(a.skipBreak, a.completeBreak, (state, { pausedTaskId }) => ({
     ...state,
     timer: createIdleTimer(),
     currentScreen: FocusScreen.Main,
     mainState: FocusMainUIState.Preparation,
     pausedTaskId: null,
+    nextSessionTaskId: pausedTaskId ?? null,
   })),
 
   // Timer updates - much simpler!

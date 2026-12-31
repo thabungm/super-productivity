@@ -16,6 +16,7 @@ import { FocusMainUIState, FocusModeMode } from '../focus-mode.model';
 import { TaskCopy } from '../../tasks/task.model';
 import { SimpleCounter } from '../../simple-counter/simple-counter.model';
 import * as actions from '../store/focus-mode.actions';
+import { selectNextSessionTaskId } from '../store/focus-mode.selectors';
 import { TaskSharedActions } from '../../../root-store/meta/task-shared.actions';
 import { EffectsModule } from '@ngrx/effects';
 import { Component, EventEmitter, Output, signal, WritableSignal } from '@angular/core';
@@ -148,7 +149,10 @@ describe('FocusModeMainComponent', () => {
       imports: [FocusModeMainComponent, NoopAnimationsModule, EffectsModule.forRoot([])],
       providers: [
         provideTranslateService(),
-        provideMockStore(),
+        // No focus-mode feature state here; the kept-task fallback reads this selector.
+        provideMockStore({
+          selectors: [{ selector: selectNextSessionTaskId, value: null }],
+        }),
         provideMockActions(() => of()),
         { provide: GlobalConfigService, useValue: globalConfigServiceSpy },
         { provide: TaskService, useValue: taskServiceSpy },
@@ -921,7 +925,10 @@ describe('FocusModeMainComponent - notes panel (issue #5752)', () => {
       ],
       providers: [
         provideTranslateService(),
-        provideMockStore(),
+        // No focus-mode feature state here; the kept-task fallback reads this selector.
+        provideMockStore({
+          selectors: [{ selector: selectNextSessionTaskId, value: null }],
+        }),
         provideMockActions(() => of()),
         { provide: GlobalConfigService, useValue: globalConfigServiceSpy },
         { provide: TaskService, useValue: taskServiceSpy },
@@ -1206,6 +1213,7 @@ describe('FocusModeMainComponent - sync with tracking (issue #6009)', () => {
   let focusModeConfigSignal: WritableSignal<any>;
   let mainStateSignal: WritableSignal<FocusMainUIState>;
   let isSessionPausedSignal: WritableSignal<boolean>;
+  let nextSessionTaskIdSignal: WritableSignal<string | null>;
 
   const mockTask: TaskCopy = {
     id: 'task-1',
@@ -1235,6 +1243,7 @@ describe('FocusModeMainComponent - sync with tracking (issue #6009)', () => {
     });
     mainStateSignal = signal(FocusMainUIState.Preparation);
     isSessionPausedSignal = signal(false);
+    nextSessionTaskIdSignal = signal(null);
 
     const storeSpy = jasmine.createSpyObj('Store', [
       'dispatch',
@@ -1242,7 +1251,9 @@ describe('FocusModeMainComponent - sync with tracking (issue #6009)', () => {
       'selectSignal',
     ]);
     storeSpy.select.and.returnValue(of([]));
-    storeSpy.selectSignal.and.returnValue(signal(null));
+    storeSpy.selectSignal.and.callFake((sel: unknown) =>
+      sel === selectNextSessionTaskId ? nextSessionTaskIdSignal : signal(null),
+    );
 
     const globalConfigServiceSpy = jasmine.createSpyObj('GlobalConfigService', [], {
       // Formatting off keeps these specs on the plain-textarea notes path; the
@@ -1601,6 +1612,55 @@ describe('FocusModeMainComponent - sync with tracking (issue #6009)', () => {
         jasmine.objectContaining({ type: actions.startFocusSession.type }),
       );
       expect(component.isTaskSelectorOpen()).toBe(true);
+    });
+  });
+
+  describe('task kept after a Flowtime break (#12923)', () => {
+    beforeEach(() => {
+      currentTaskSubject.next(null);
+      nextSessionTaskIdSignal.set(selectedTask.id);
+      fixture.detectChanges();
+    });
+
+    it('shows the kept task, untracked, with Start enabled (flowtime-break-tracking AC10)', () => {
+      expect(component.displayedTask()).toBe(selectedTask);
+      expect(component.isPlayButtonDisabled()).toBe(false);
+      expect(mockTaskService.setCurrentId).not.toHaveBeenCalled();
+    });
+
+    it('starts the next session on the kept task with one press (flowtime-break-tracking AC10)', () => {
+      spyOn(globalThis, 'matchMedia').and.callFake(matchMediaFake(true));
+
+      component.startSession();
+
+      expect(mockStore.dispatch).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          type: actions.startFocusSession.type,
+          taskId: selectedTask.id,
+        }),
+      );
+      expect(component.isTaskSelectorOpen()).toBe(false);
+    });
+
+    it('does not offer a kept task that is done (flowtime-break-tracking AC10)', () => {
+      selectedTaskSubject.next({ ...selectedTask, isDone: true });
+      fixture.detectChanges();
+
+      expect(component.displayedTask()).toBeNull();
+    });
+
+    it('prefers a task picked in preparation over the kept task', () => {
+      component.onTaskSelected(mockTask.id);
+      fixture.detectChanges();
+
+      expect(component.displayedTask()).toBe(mockTask);
+    });
+
+    it('ignores the kept task while a session is in progress', () => {
+      mainStateSignal.set(FocusMainUIState.InProgress);
+      fixture.detectChanges();
+
+      expect(component.displayedTask()).toBeNull();
     });
   });
 
